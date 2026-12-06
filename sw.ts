@@ -2,6 +2,8 @@ import { defaultCache } from '@serwist/next/browser';
 import type { PrecacheEntry } from '@serwist/precaching';
 import { installSerwist } from '@serwist/sw';
 
+import { isUserSpecificApiRequest, isUserSpecificCachedUrl } from './utils/serviceWorkerCaching';
+
 declare const self: ServiceWorkerGlobalScope & {
   // Change this attribute's name to your `injectionPoint`.
   // `injectionPoint` is an InjectManifest option.
@@ -38,7 +40,28 @@ installSerwist({
   skipWaiting: true,
   clientsClaim: true,
   navigationPreload: true,
-  runtimeCaching: defaultCache,
+  // The first matching route wins, so user-specific API calls skip the default
+  // URL-keyed `apis` cache, which would serve a pre-login answer to a signed-in user.
+  runtimeCaching: [
+    { urlPattern: isUserSpecificApiRequest, handler: 'NetworkOnly', method: 'GET', options: {} },
+    ...defaultCache,
+  ],
+});
+
+// Older workers cached HC answers (e.g. "no access" from before login); drop them.
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open('apis');
+      const requests = await cache.keys();
+
+      await Promise.all(
+        requests
+          .filter((request) => isUserSpecificCachedUrl(request.url))
+          .map((request) => cache.delete(request))
+      );
+    })()
+  );
 });
 
 // A new worker may already control a page whose HTML came from the old cache.
