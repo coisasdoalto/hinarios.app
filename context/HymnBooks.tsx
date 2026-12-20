@@ -64,9 +64,8 @@ export const HymnBooksProvider = ({
   const { canAccessHc } = useAccess();
   const { data: hcBook } = useHcBook(canAccessHc);
 
-  // Public pages only ship the visible books, so the HC book joins the list when access allows it.
-  // The HC shell page ships no books, so on a direct load HC is the only one known until a
-  // public page saves the rest; numeric search and navigation still find HC hymns meanwhile.
+  // Pages (the HC shell included) only ship the public books, so the HC book joins the list when
+  // access allows it.
   const hymnBooks = hcBook
     ? [...(publicHymnBooks ?? []).filter(({ slug }) => slug !== HC_HYMN_BOOK_SLUG), hcBook]
     : publicHymnBooks;
