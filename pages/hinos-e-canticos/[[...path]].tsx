@@ -9,6 +9,9 @@ import HymnsList from '../../components/HymnsList/HymnsList';
 import { HymnBookUnavailable } from '../../components/HymnBookUnavailable';
 import { AdminHymnEditor } from '../../components/HymnEditor';
 import { HC_HYMN_BOOK_SLUG, isHymnBookVisible } from '../../contants';
+import { useHymnBooksSave } from '../../context/HymnBooks';
+import getHymnBooks from '../../data/getHymnBooks';
+import { HymnBook } from '../../schemas/hymnBook';
 import { useAccess } from '../../hooks/useAccess';
 import { hcGet } from '../../utils/hcRequest';
 import { HymnsIndex } from '../../schemas/hymnsIndex';
@@ -16,13 +19,17 @@ import HymnView, { HymnViewPageProps } from '../[hymnBook]/[slug]';
 
 type HcIndexResponse = { hymnBook: { name: string }; index: HymnsIndex };
 type HymnNavigation = NonNullable<HymnViewPageProps['nextHymn']>;
+type PageProps = { hymnBooks: HymnBook[] };
 
 /**
  * The HC book is protected: its pages are a static shell, and the content comes from
  * `/api/hc/*` after the server confirms access. Cloudflare rewrites every `/hinos-e-canticos/*`
  * request to this shell, and the router reads the hymn slug on the client.
  */
-export default function HinosECanticosPage() {
+export default function HinosECanticosPage({ hymnBooks }: PageProps) {
+  // The shell ships the public books like any other page: without them, a direct load would leave
+  // HC as the only known book, and numeric search would only find HC hymns.
+  useHymnBooksSave(hymnBooks);
   const router = useRouter();
   const { canAccessHc, isLoading: isLoadingAccess } = useAccess();
   const canView = isHymnBookVisible(HC_HYMN_BOOK_SLUG, canAccessHc);
@@ -114,4 +121,7 @@ export const getStaticPaths: GetStaticPaths = async () => ({
   fallback: false,
 });
 
-export const getStaticProps: GetStaticProps = async () => ({ props: {} });
+// `getHymnBooks` leaves HC out, so the static shell exposes only the public books.
+export const getStaticProps: GetStaticProps<PageProps> = async () => ({
+  props: { hymnBooks: await getHymnBooks() },
+});
