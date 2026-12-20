@@ -27,7 +27,8 @@ export function useAccess() {
     queryKey: ['user_access', user?.uid ?? 'anonymous'],
     queryFn: requestUserAccess,
     enabled: !isLoadingUser,
-    retry: false,
+    // A transient failure would otherwise hide HC until the page is reloaded.
+    retry: 3,
     // Access only depends on the signed-in user, and login/logout changes the key.
     staleTime: Infinity,
     refetchOnWindowFocus: false,
